@@ -1039,8 +1039,7 @@ export const treeData = [
       },
     ],
   },
-
-
+  
   {
     title: "Employee Daily Task ",
     url: "/autovyn/employee-daily-task",
@@ -1060,26 +1059,32 @@ export const treeData = [
         children: [
           {
             title: "Enter employee daily task|",
-            key: "12.4.1",
+            key: "13.4.1",
             url: "/autovyn/employee-daily-task/entre-daily-task",
           },
 
           {
             title: " Travel advance approver|",
-            key: "12.4.1",
+            key: "13.4.2",
             url: "/autovyn/employee-daily-task/travel_advance_approver",
           },
 
           {
             title: " Travel expense report|",
-            key: "12.4.2",
+            key: "13.4.3",
             url: "/autovyn/employee-daily-task/expense_report",
           },
 
            {
             title: " Manager view|",
-            key: "12.4.3",
+            key: "13.4.4",
             url: "/autovyn/employee-daily-task/manager_view",
+          },
+
+           {
+            title: " PMS Dashboard|",
+            key: "12.4.5",
+            url: "/autovyn/employee-daily-task/pms_dashboard",
           },
         ],
       },
