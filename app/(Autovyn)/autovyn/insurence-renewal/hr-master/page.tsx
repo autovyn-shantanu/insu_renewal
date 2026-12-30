@@ -6,7 +6,7 @@ import Swal from "sweetalert2";
 import Ainput from "@/components/atoms/Einput";
 import SelectSearch from "@/components/atoms/Select";
 import { Button } from "@/components/ui/button";
-import ServiceTabel from "@/components/Templates/Servicetable";
+import ServiceTabel from "@/components/Templates/servicetable";
 import { onlybranch } from "@/action/branch";
 import { useCurrentUser } from "@/app/hooks/use-current-user";
 import {
@@ -120,6 +120,11 @@ const CARRY_FORWARD_OPTIONS = [
 const BACK_DATE_OPTIONS = [
     { label: "Back Date NOT Allowed ", value: "1" },
     { label: "Back Date Allowed ", value: "null" },
+];
+
+const AUTO_APPROVE_OPTIONS = [
+    { label: "0", value: "0" },
+    { label: "1", value: "1" },
 ];
 
 const MIN_BALANCE_OPTIONS = [
@@ -353,6 +358,7 @@ export default function LeaveMispunchPolicyPage() {
         Continuous_Max: "",
         is_carry: "",
         dis_back_date: "",
+        auto_approve: "0",
         Policy_type: "",
     });
 
@@ -466,6 +472,14 @@ export default function LeaveMispunchPolicyPage() {
                         rawCarry: item.is_carry === 1 ? "1" : "null",
                         dis_back_date: item.dis_back_date === 1 ? "Not Allowed (1)" : "Allowed (NULL)",
                         rawBackDate: item.dis_back_date === 1 ? "1" : "null",
+                        auto_approve:
+                            item.auto_approve === true || item.auto_approve === 1 || item.auto_approve === "1"
+                                ? "True (1)"
+                                : "False (0)",
+                        rawAutoApprove:
+                            item.auto_approve === true || item.auto_approve === 1 || item.auto_approve === "1"
+                                ? "1"
+                                : "0",
                         Policy_type: appTypeLabel,
                     };
                 });
@@ -566,6 +580,7 @@ export default function LeaveMispunchPolicyPage() {
             Continuous_Max: "",
             is_carry: "",
             dis_back_date: "",
+            auto_approve: "0",
             Policy_type: "",
         });
     };
@@ -644,6 +659,7 @@ export default function LeaveMispunchPolicyPage() {
             Continuous_Max: String(rowData.Continuous_Max === "-" ? "0" : rowData.Continuous_Max || "0"),
             is_carry: rowData.rawCarry || "null",
             dis_back_date: rowData.rawBackDate || "null",
+            auto_approve: rowData.rawAutoApprove || "0",
             Policy_type: (rowData.Policy_type || rowData.App_Type) === "HR" ? "HR" : "USER & HR",
         });
 
@@ -777,6 +793,7 @@ export default function LeaveMispunchPolicyPage() {
                 Loc_Code: Number(formData.Loc_Code || user?.branch || branchOptions[0]?.value || 0),
                 App_Type: formData.Policy_type || "USER & HR",
                 dis_back_date: formData.dis_back_date === "1" ? 1 : null,
+                auto_approve: formData.auto_approve === "1" ? 1 : 0,
                 CC_Group: formData.CC_Group !== "" ? Number(formData.CC_Group) : 0,
                 CC_Ledg: formData.CC_Ledg !== "" ? Number(formData.CC_Ledg) : 0,
             };
@@ -888,6 +905,7 @@ export default function LeaveMispunchPolicyPage() {
                 Loc_Code: Number(formData.Loc_Code || user?.branch || branchOptions[0]?.value || 0),
                 App_Type: formData.Policy_type || "USER & HR",
                 dis_back_date: formData.dis_back_date === "1" ? 1 : null,
+                auto_approve: formData.auto_approve === "1" ? 1 : 0,
                 CC_Group: formData.CC_Group !== "" ? Number(formData.CC_Group) : 0,
                 CC_Ledg: formData.CC_Ledg !== "" ? Number(formData.CC_Ledg) : 0,
             };
@@ -964,6 +982,7 @@ export default function LeaveMispunchPolicyPage() {
             Continuous_Max: "",
             is_carry: "",
             dis_back_date: "",
+            auto_approve: "0",
             Policy_type: "",
         });
         setValidationErrors({});
@@ -1000,6 +1019,7 @@ export default function LeaveMispunchPolicyPage() {
                 Loc_Code: Number(rowData.Loc_Code),
                 App_Type: "Deactive", // Backend sets Export_Type = 33
                 dis_back_date: rowData.rawBackDate === "1" ? 1 : null,
+                auto_approve: rowData.rawAutoApprove === "1" ? 1 : 0,
             };
 
             if (rowData.UTD) {
@@ -1140,6 +1160,10 @@ export default function LeaveMispunchPolicyPage() {
                     accessor: "dis_back_date",
                 },
                 {
+                    Header: "Auto Approve",
+                    accessor: "auto_approve",
+                },
+                {
                     Header: "App Type",
                     accessor: "Policy_type",
                 },
@@ -1223,6 +1247,10 @@ export default function LeaveMispunchPolicyPage() {
             {
                 Header: "Back Date Rule",
                 accessor: "dis_back_date",
+            },
+            {
+                Header: "Auto Approve",
+                accessor: "auto_approve",
             },
             {
                 Header: "App Type",
@@ -1560,7 +1588,8 @@ export default function LeaveMispunchPolicyPage() {
                             <span>4. Leave Quota Rules & Eligibility Constraints</span>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                        {/* Row 1: 3 Fields */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 items-end">
                             <div>
                                 <label className="flex items-center font-bold text-xs mt-1 mb-1 text-[#193A69] dark:text-[#E2E8F0]">
                                     Leave / Assessable Type <span className="font-normal text-slate-500 dark:text-slate-400 ml-1">(Salary type: Full Day Paid, Half Day Paid, or No Pay)</span>
@@ -1599,9 +1628,6 @@ export default function LeaveMispunchPolicyPage() {
                                     <p className="text-exit text-xs mt-1">{validationErrors.MIN_VALUE}</p>
                                 )}
                             </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mt-3 sm:mt-4">
                             <div>
                                 <label className="flex items-center font-bold text-xs mt-1 mb-1 text-[#193A69] dark:text-[#E2E8F0]">
                                     Continuous Max Days <span className="font-normal text-slate-500 dark:text-slate-400 ml-1">(Max number of leave days that can be taken together)</span>
@@ -1623,6 +1649,10 @@ export default function LeaveMispunchPolicyPage() {
                                     />
                                 </div>
                             </div>
+                        </div>
+
+                        {/* Row 2: 3 Fields */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mt-3 sm:mt-4 items-end">
                             <div>
                                 <label className="flex items-center font-bold text-xs mt-1 mb-1 text-[#193A69] dark:text-[#E2E8F0]">
                                     Days Front (CC_Group) <span className="font-normal text-slate-500 dark:text-slate-400 ml-1">(Days in advance to apply for leave)</span>
@@ -1659,9 +1689,6 @@ export default function LeaveMispunchPolicyPage() {
                                     />
                                 </div>
                             </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mt-3 sm:mt-4">
                             <div>
                                 <label className="flex items-center font-bold text-xs mt-1 mb-1 text-[#193A69] dark:text-[#E2E8F0]">
                                     Carry Forward <span className="font-normal text-slate-500 dark:text-slate-400 ml-1">(1 = Add remaining leave to next month, NULL = Do not add)</span>
@@ -1678,6 +1705,10 @@ export default function LeaveMispunchPolicyPage() {
                                     />
                                 </div>
                             </div>
+                        </div>
+
+                        {/* Row 3: 2 Fields */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mt-3 sm:mt-4 items-end">
                             <div>
                                 <label className="flex items-center font-bold text-xs mt-1 mb-1 text-[#193A69] dark:text-[#E2E8F0]">
                                     Back Date Rule <span className="font-normal text-slate-500 dark:text-slate-400 ml-1">(Allow or Block applying for past dates)</span>
@@ -1691,6 +1722,20 @@ export default function LeaveMispunchPolicyPage() {
                                         handleInputChange={handleInputChange}
                                         selectedValue={formData.dis_back_date}
                                         redlabel="*"
+                                    />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="flex items-center font-bold text-xs mt-1 mb-1 text-[#193A69] dark:text-[#E2E8F0]">
+                                    Auto Approve <span className="font-normal text-slate-500 dark:text-slate-400 ml-1">(0 = False, 1 = True)</span>
+                                </label>
+                                <div className="[&_label]:hidden">
+                                    <SelectSearch
+                                        title="Auto Approve"
+                                        name="auto_approve"
+                                        options={AUTO_APPROVE_OPTIONS}
+                                        handleInputChange={handleInputChange}
+                                        selectedValue={formData.auto_approve}
                                     />
                                 </div>
                             </div>
@@ -1758,6 +1803,20 @@ export default function LeaveMispunchPolicyPage() {
                                         handleInputChange={handleInputChange}
                                         selectedValue={formData.dis_back_date}
                                         redlabel="*"
+                                    />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="flex items-center font-bold text-xs mt-1 mb-1 text-[#193A69] dark:text-[#E2E8F0]">
+                                    Auto Approve <span className="font-normal text-slate-500 dark:text-slate-400 ml-1">(0 = False, 1 = True)</span>
+                                </label>
+                                <div className="[&_label]:hidden">
+                                    <SelectSearch
+                                        title="Auto Approve"
+                                        name="auto_approve"
+                                        options={AUTO_APPROVE_OPTIONS}
+                                        handleInputChange={handleInputChange}
+                                        selectedValue={formData.auto_approve}
                                     />
                                 </div>
                             </div>
