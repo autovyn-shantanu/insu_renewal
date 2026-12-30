@@ -201,6 +201,7 @@ const ServiceTabel = ({
       autoResetSortBy: false,
       autoResetFilters: false,
       autoResetRowState: false,
+      autoResetGlobalFilter:false,
     },
     useGlobalFilter,
     useSortBy,

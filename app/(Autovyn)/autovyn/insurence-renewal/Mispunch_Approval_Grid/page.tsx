@@ -3,7 +3,7 @@ import React, { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import SelectSearch from "@/components/atoms/Select";
 import { Button } from "@/components/ui/button";
-import ServiceTabel from "@/components/Templates/Servicetable";
+import ServiceTabel from "@/components/Templates/servicetable";
 import axios from "axios";
 import { useCurrentUser } from "@/app/hooks/use-current-user";
 import { FaUsers } from "react-icons/fa";
@@ -89,16 +89,22 @@ const Approver2 = ({ back }) => {
 
   const formatDateTime = (dateString) => {
     if (!dateString) return "";
-    const date = new Date(dateString);
-    if (isNaN(date)) return dateString;
-    const day = String(date.getDate()).padStart(2, "0");
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const year = date.getFullYear();
-    const hours = String(date.getHours()).padStart(2, "0");
-    const minutes = String(date.getMinutes()).padStart(2, "0");
-    const seconds = String(date.getSeconds()).padStart(2, "0");
-    return `${day}-${month}-${year} ${hours}:${minutes}:${seconds}`;
+    // 1. Date aur Time ko split karo (space ya 'T' se)
+    const parts = dateString.split(/[ T]/);
+    const datePart = parts[0]; // "2026-10-26"
+    const timePart = parts[1]; // "18:30:00.000Z"
+    if (!datePart) return dateString;
+    // 2. Date ko split karke DD-MM-YYYY banao
+    const [year, month, day] = datePart.split("-");
+    const formattedDate = `${day}-${month}-${year}`;
+    // Agar time nahi hai toh sirf date return kardo
+    if (!timePart) return formattedDate;
+    // 3. Time se milliseconds aur 'Z' hatao (dot '.' se split karke pehla hissa lo)
+    const timeOnly = timePart.split(".")[0]; // "18:30:00"
+    // 4. Dono ko combine kardo
+    return `${formattedDate} ${timeOnly}`;
   };
+
 
   const approvalColumns = [
     { Header: "SR NO", accessor: "srno" },
@@ -210,15 +216,6 @@ const Approver2 = ({ back }) => {
   }, []);
 
   const handleDateChange = (name, value) => {
-    if (name === "status") {
-      if (reportType === 1) {
-        setIsClicked(true);
-        const filtered = filterByStatus(tabledata, value);
-        setFiltereddata(filtered);
-        setIsClicked(false);
-      }
-    }
-
     if (name === "DATE_FROM" && value) {
       const parts = value.split("-");
       if (parts.length === 3) {
@@ -338,7 +335,19 @@ const Approver2 = ({ back }) => {
     };
     const mappedStatus = statusMap[status];
     if (!mappedStatus) return data;
-    return data.filter((item) => item["OD Status"] === mappedStatus);
+    return data.filter((item) => {
+      const odStatus = item["OD Status"];
+      if (mappedStatus === "Pending") {
+        return odStatus === "Pending";
+      }
+      if (mappedStatus === "Final Acceptance") {
+        return odStatus === "Final Acceptance" || odStatus === "Approved";
+      }
+      if (mappedStatus === "Rejected") {
+        return odStatus === "Rejected" || odStatus === "Reject";
+      }
+      return odStatus === mappedStatus;
+    });
   }
 
   const FetchgetDateRange = async () => {
@@ -406,7 +415,7 @@ const Approver2 = ({ back }) => {
         loc_code: user?.branch,
       };
 
-      const apiUrl = `${process.env.NEXT_PUBLIC_URL}/hrmsreport/attendance`;
+      const apiUrl = `${process.env.NEXT_PUBLIC_URL}/Crm/attendance`;
 
       const response = await axios.post(apiUrl, payload, {
         headers: {
@@ -479,6 +488,7 @@ const Approver2 = ({ back }) => {
       const payload = {
         dateFrom: dates.DATE_FROM,
         dateto: dates.DATE_TO,
+        status: dates.status !== undefined && dates.status !== null ? dates.status : 1,
         region: "",
         channel: "",
         Cluster: "",
@@ -499,8 +509,8 @@ const Approver2 = ({ back }) => {
 
       const apiUrl =
         reportType === 1
-          ? `${process.env.NEXT_PUBLIC_URL}/hrmsreport/OD_report_With_Pic`
-          : `${process.env.NEXT_PUBLIC_URL}/hrmsreport/attendance`;
+          ? `${process.env.NEXT_PUBLIC_URL}/Crm/OD_report_With_Pic`
+          : `${process.env.NEXT_PUBLIC_URL}/Crm/attendance`;
 
       console.log(`📤 Sending request for page ${pageNum}, limit ${pageLimit}, search "${activeSearch || ""}"`);
       console.log(`📍 API URL:`, apiUrl);
@@ -733,7 +743,7 @@ const Approver2 = ({ back }) => {
           className="relative z-30 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 md:gap-3 mt-2 rounded-b p-2 md:p-4 bg-white dark:bg-black border border-borderColor dark:border-borderColor-dark shadow [&_.react-datepicker-popper]:!z-[9999] [&_.react-datepicker]:!shadow-2xl"
           id="pdfContent"
         >
-          <div className="col-span-1 sm:col-span-1 lg:col-span-2 relative z-10 focus-within:z-[9999]">
+          <div className="col-span-1 sm:col-span-1 lg:col-span-2 relative z-50 has-[div.absolute]:z-[9999] focus-within:z-[9999]">
             <SelectSearch
               title="Report Type"
               options={ReportType}
@@ -743,7 +753,7 @@ const Approver2 = ({ back }) => {
             />
           </div>
 
-          <div className="col-span-1 sm:col-span-1 lg:col-span-2 relative z-10 has-[.react-datepicker-popper]:z-[9999] focus-within:z-[9999]">
+          <div className="col-span-1 sm:col-span-1 lg:col-span-2 relative z-30 has-[.react-datepicker-popper]:z-[9999] focus-within:z-[9999]">
             <Ainput
               title="DATE FROM"
               type="date"
@@ -754,7 +764,7 @@ const Approver2 = ({ back }) => {
             />
           </div>
 
-          <div className="col-span-1 sm:col-span-1 lg:col-span-2 relative z-10 has-[.react-datepicker-popper]:z-[9999] focus-within:z-[9999]">
+          <div className="col-span-1 sm:col-span-1 lg:col-span-2 relative z-20 has-[.react-datepicker-popper]:z-[9999] focus-within:z-[9999]">
             <Ainput
               title="DATE TO"
               type="date"
@@ -766,7 +776,7 @@ const Approver2 = ({ back }) => {
           </div>
 
           {reportType === 1 && (
-            <div className="col-span-1 sm:col-span-1 lg:col-span-2 relative z-10 focus-within:z-[9999]">
+            <div className="col-span-1 sm:col-span-1 lg:col-span-2 relative z-10 has-[div.absolute]:z-[9999] focus-within:z-[9999]">
               <SelectSearch
                 title="Status"
                 options={Status}
@@ -835,476 +845,560 @@ const Approver2 = ({ back }) => {
       {Number(reportType) === 1 && isDialogOpen && Object.keys(MissPunchData).length > 0 && (
         <div className="col-span-12 mt-2 items-center">
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DialogContent className="w-[96vw] max-w-5xl h-[90vh] max-h-[750px] p-3 sm:p-5 overflow-hidden flex flex-col z-[9999]">
-              <DialogHeader className="flex-shrink-0">
-                <DialogTitle className="text-base sm:text-lg">Mis-Punch Request Details</DialogTitle>
-                <hr className="bg-body-color mt-2" />
+            <DialogContent className="w-[96vw] max-w-5xl h-[92vh] max-h-[820px] p-5 sm:p-7 overflow-hidden flex flex-col z-[9999] bg-white rounded-xl shadow-2xl border border-slate-100">
+              <DialogHeader className="flex-shrink-0 pb-3 border-b border-slate-100/80">
+                <DialogTitle className="text-lg sm:text-xl font-bold text-[#0f172a] text-left">
+                  Mis-Punch Request Details
+                </DialogTitle>
               </DialogHeader>
-              <div className="flex-1 min-h-0 overflow-y-auto pr-1 sm:pr-2">
-                <div className="grid grid-cols-12 gap-2 text-xs sm:text-sm">
-                  <div className="col-span-12 font-bold text-blue-700 text-sm sm:text-base">
+
+              <div className="flex-1 min-h-0 overflow-y-auto pr-1 sm:pr-3 pt-2">
+                {/* ===== SECTION 1: Employee Information ===== */}
+                <div className="mb-2">
+                  <div className="text-[#1e4e8c] font-semibold text-[15px] sm:text-base mb-3">
                     Employee Information
                   </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 lg:gap-x-14 gap-y-3.5">
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Employee Code
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Employee Code"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
 
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Employee Code
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Employee Code"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Employee Name
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Employee Name"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Date Of Joining
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {formatDate(MissPunchData["Date Of Joining"])}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Mobile No.
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Mobile No."]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Company
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Company"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Designation
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Designation"]}
-                    </span>
-                  </div>
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Employee Name
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Employee Name"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
 
-                  <hr className="col-span-12 my-2" />
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Date Of Joining
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {formatDate(MissPunchData["Date Of Joining"]) || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
 
-                  <div className="col-span-12 font-bold text-blue-700 text-sm sm:text-base">
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Mobile No.
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Mobile No."] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Company
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Company"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Designation
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Designation"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <hr className="border-t border-[#edf2f7] my-5" />
+
+                {/* ===== SECTION 2: Organizational Details ===== */}
+                <div className="mb-2">
+                  <div className="text-[#1e4e8c] font-semibold text-[15px] sm:text-base mb-3">
                     Organizational Details
                   </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 lg:gap-x-14 gap-y-3.5">
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Channel
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Channel"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
 
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Channel
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Channel"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Cluster
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Cluster"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Branch
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Branch"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Section
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Section"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Department
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Department"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Region
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Region"]}
-                    </span>
-                  </div>
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Cluster
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Cluster"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
 
-                  <hr className="col-span-12 my-2" />
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Branch
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Branch"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
 
-                  <div className="col-span-12 font-bold text-blue-700 text-sm sm:text-base">
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Section
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Section"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Department
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Department"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Region
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Region"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <hr className="border-t border-[#edf2f7] my-5" />
+
+                {/* ===== SECTION 3: Mis-Punch Details ===== */}
+                <div className="mb-2">
+                  <div className="text-[#1e4e8c] font-semibold text-[15px] sm:text-base mb-3">
                     Mis-Punch Details
                   </div>
-
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Start From
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {formatDateTime(MissPunchData["Start From"])}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      End From
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {formatDateTime(MissPunchData["End From"])}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      OD Type
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["OD Type"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Shift Start Time
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Shift Start Time"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Shift End Time
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Shift End Time"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Attn. Status
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["ATTN. STATUS"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Mispunch IN Applied On
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {formatDateTime(MissPunchData["Mispunch IN Applied On"])}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Mispunch OUT Applied On
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {formatDateTime(
-                        MissPunchData["Mispunch OUT Applied On"]
-                      )}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Mispunch Entered By
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Mispunch Enter By"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Applied Type
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Applied Type"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Total Days
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Total_OD_Days"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Mis-Punch Status
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span
-                      className={`flex-1 text-left font-semibold break-words ${MissPunchData["OD Status"] === "Final Acceptance"
-                        ? "text-green-600"
-                        : MissPunchData["OD Status"] === "Rejected"
-                          ? "text-red-600"
-                          : "text-yellow-600"
-                        }`}
-                    >
-                      {MissPunchData["OD Status"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Employee Remark
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Employee  Remark"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Employee SPL Remark
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Employee SPL Remark"]}
-                    </span>
-                  </div>
-
-                  <div className="col-span-12 mt-2">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="flex flex-col">
-                        <span className="font-semibold mb-1 text-xs sm:text-sm">Mispunch In Image</span>
-                        {MissPunchData.fileIn ? (
-                          <img
-                            src={MissPunchData.fileIn}
-                            alt="Mispunch In"
-                            className="w-full max-h-[180px] sm:max-h-[220px] object-contain border rounded bg-gray-50"
-                          />
-                        ) : (
-                          <span className="text-gray-500 text-xs sm:text-sm italic">No Image Available</span>
-                        )}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 lg:gap-x-14 gap-y-3.5">
+                    {/* Start From & End From */}
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <div className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        <div>Start From</div>
+                        <div className="text-[11px] text-[#8c9bab] leading-tight font-normal">
+                          (Punch In Applied Time)
+                        </div>
                       </div>
-                      <div className="flex flex-col">
-                        <span className="font-semibold mb-1 text-xs sm:text-sm">Mispunch Out Image</span>
-                        {MissPunchData.fileOut ? (
-                          <img
-                            src={MissPunchData.fileOut}
-                            alt="Mispunch Out"
-                            className="w-full max-h-[180px] sm:max-h-[220px] object-contain border rounded bg-gray-50"
-                          />
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {formatDateTime(MissPunchData["Start From"]) || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <div className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        <div>End From</div>
+                        <div className="text-[11px] text-[#8c9bab] leading-tight font-normal">
+                          (Punch Out Applied Time)
+                        </div>
+                      </div>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {formatDateTime(MissPunchData["End From"]) || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    {/* Notice Callout 1 */}
+                    <div className="col-span-1 md:col-span-2 bg-[#fef9c3] text-[#854d0e] text-xs px-3.5 py-1.5 rounded-md my-0.5 font-normal leading-relaxed">
+                      Start From = time when the missed Punch In was applied. End From = time when the missed Punch Out was applied.
+                    </div>
+
+                    {/* OD Type & Attn. Status */}
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        OD Type
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["OD Type"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Attn. Status
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["ATTN. STATUS"] ? (
+                          <span className="inline-flex items-center justify-center min-w-[22px] px-2 py-0.5 rounded-full text-xs font-bold bg-[#ecfdf5] text-[#059669] border border-[#a7f3d0]">
+                            {MissPunchData["ATTN. STATUS"]}
+                          </span>
                         ) : (
-                          <span className="text-gray-500 text-xs sm:text-sm italic">No Image Available</span>
+                          <span className="text-[#8c9bab] font-normal">—</span>
                         )}
+                      </span>
+                    </div>
+
+                    {/* Shift Times */}
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Shift Start Time
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Shift Start Time"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Shift End Time
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Shift End Time"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    {/* Applied On Times */}
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Mispunch IN Applied On
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {formatDateTime(MissPunchData["Mispunch IN Applied On"]) || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Mispunch OUT Applied On
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {formatDateTime(MissPunchData["Mispunch OUT Applied On"]) || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    {/* Notice Callout 2 */}
+                    <div className="col-span-1 md:col-span-2 bg-[#fef9c3] text-[#854d0e] text-xs px-3.5 py-1.5 rounded-md my-0.5 font-normal leading-relaxed">
+                      Applied On = the day and time this request was sent.
+                    </div>
+
+                    {/* Mispunch Entered By & Applied Type */}
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Mispunch Entered By
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Mispunch Enter By"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Applied Type
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Applied Type"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    {/* Total Days & Status */}
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Total Days
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Total_OD_Days"] !== null && MissPunchData["Total_OD_Days"] !== undefined && String(MissPunchData["Total_OD_Days"]).trim() !== "" ? (
+                          MissPunchData["Total_OD_Days"]
+                        ) : (
+                          <span className="text-[#8c9bab] font-normal">—</span>
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Mis-Punch Status
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["OD Status"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    {/* Remarks */}
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Employee Remark
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Employee  Remark"] || MissPunchData["Employee Remark"] || (
+                          <span className="text-[#8c9bab] font-normal">—</span>
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Employee SPL Remark
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Employee SPL Remark"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    {/* Image Previews */}
+                    <div className="col-span-1 md:col-span-2 mt-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 lg:gap-8">
+                        <div>
+                          <div className="text-[#556987] font-medium text-xs sm:text-[13px] mb-2">
+                            Mispunch In Image
+                          </div>
+                          <div className="w-full h-44 sm:h-52 bg-[#eef4f9] rounded-xl flex items-center justify-center p-2 border border-slate-200/40">
+                            {MissPunchData.fileIn ? (
+                              <img
+                                src={MissPunchData.fileIn}
+                                alt="Mispunch In"
+                                className="max-h-full max-w-full object-contain rounded-lg"
+                              />
+                            ) : (
+                              <span className="text-[#8c9bab] italic text-xs sm:text-sm font-normal">
+                                No Image Available
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="text-[#556987] font-medium text-xs sm:text-[13px] mb-2">
+                            Mispunch Out Image
+                          </div>
+                          <div className="w-full h-44 sm:h-52 bg-[#eef4f9] rounded-xl flex items-center justify-center p-2 border border-slate-200/40">
+                            {MissPunchData.fileOut ? (
+                              <img
+                                src={MissPunchData.fileOut}
+                                alt="Mispunch Out"
+                                className="max-h-full max-w-full object-contain rounded-lg"
+                              />
+                            ) : (
+                              <span className="text-[#8c9bab] italic text-xs sm:text-sm font-normal">
+                                Mispunch Out photo shows here
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
+                </div>
 
-                  <hr className="col-span-12 my-2" />
+                <hr className="border-t border-[#edf2f7] my-5" />
 
-                  <div className="col-span-12 font-bold text-blue-700 text-sm sm:text-base">
+                {/* ===== SECTION 4: Approver 1 Details ===== */}
+                <div className="mb-2">
+                  <div className="text-[#1e4e8c] font-semibold text-[15px] sm:text-base mb-3">
                     Approver 1 Details
                   </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Emp Code
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Approver 1 Emp code"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">Name</span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Approver 1 Name"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Action Status
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span
-                      className={`flex-1 text-left font-semibold break-words ${MissPunchData["Approver 1 Action Status"] ===
-                        "Final Acceptance"
-                        ? "text-green-600"
-                        : MissPunchData["Approver 1 Action Status"] ===
-                          "Rejected"
-                          ? "text-red-600"
-                          : "text-yellow-600"
-                        }`}
-                    >
-                      {MissPunchData["Approver 1 Action Status"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Remarks
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Approver 1 Remarks"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Action Taken On
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {formatDate(MissPunchData["Approver 1 Action Taken on"])}
-                    </span>
-                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 lg:gap-x-14 gap-y-3.5">
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Emp Code
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Approver 1 Emp code"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
 
-                  <hr className="col-span-12 my-2" />
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Name
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Approver 1 Name"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
 
-                  <div className="col-span-12 font-bold text-blue-700 text-sm sm:text-base">
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Action Status
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Approver 1 Action Status"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Remarks
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Approver 1 Remarks"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Action Taken On
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {formatDate(MissPunchData["Approver 1 Action Taken on"]) || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+                    <div />
+                  </div>
+                </div>
+
+                <hr className="border-t border-[#edf2f7] my-5" />
+
+                {/* ===== SECTION 5: Approver 2 Details ===== */}
+                <div className="mb-2">
+                  <div className="text-[#1e4e8c] font-semibold text-[15px] sm:text-base mb-3">
                     Approver 2 Details
                   </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Emp Code
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Approver 2 Emp code"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">Name</span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Approver 2 Name"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Action Status
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span
-                      className={`flex-1 text-left font-semibold break-words ${MissPunchData["Approver 2 Action Status"] ===
-                        "Final Acceptance"
-                        ? "text-green-600"
-                        : MissPunchData["Approver 2 Action Status"] ===
-                          "Rejected"
-                          ? "text-red-600"
-                          : "text-yellow-600"
-                        }`}
-                    >
-                      {MissPunchData["Approver 2 Action Status"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Remarks
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Approver 2 Remarks"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Action Taken On
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {formatDate(MissPunchData["Approver 2 Action Taken on"])}
-                    </span>
-                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 lg:gap-x-14 gap-y-3.5">
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Emp Code
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Approver 2 Emp code"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
 
-                  <hr className="col-span-12 my-2" />
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Name
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Approver 2 Name"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
 
-                  <div className="col-span-12 font-bold text-blue-700 text-sm sm:text-base">
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Action Status
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Approver 2 Action Status"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Remarks
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Approver 2 Remarks"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Action Taken On
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {formatDate(MissPunchData["Approver 2 Action Taken on"]) || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+                    <div />
+                  </div>
+                </div>
+
+                <hr className="border-t border-[#edf2f7] my-5" />
+
+                {/* ===== SECTION 6: Approver 3 Details ===== */}
+                <div className="mb-2">
+                  <div className="text-[#1e4e8c] font-semibold text-[15px] sm:text-base mb-3">
                     Approver 3 Details
                   </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Emp Code
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Approver 3 Emp code"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">Name</span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Approver 3 Name"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Action Status
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span
-                      className={`flex-1 text-left font-semibold break-words ${MissPunchData["Approver 3 Action Status"] ===
-                        "Final Acceptance"
-                        ? "text-green-600"
-                        : MissPunchData["Approver 3 Action Status"] ===
-                          "Rejected"
-                          ? "text-red-600"
-                          : "text-yellow-600"
-                        }`}
-                    >
-                      {MissPunchData["Approver 3 Action Status"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Remarks
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {MissPunchData["Approver 3 Remarks"]}
-                    </span>
-                  </div>
-                  <div className="col-span-12 md:col-span-6 flex items-start">
-                    <span className="w-5/12 sm:w-4/12 text-left font-semibold flex-shrink-0">
-                      Action Taken On
-                    </span>
-                    <span className="w-4 text-center flex-shrink-0">:</span>
-                    <span className="flex-1 text-left break-words">
-                      {formatDate(MissPunchData["Approver 3 Action Taken on"])}
-                    </span>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 lg:gap-x-14 gap-y-3.5">
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Emp Code
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Approver 3 Emp code"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Name
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Approver 3 Name"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Action Status
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Approver 3 Action Status"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Remarks
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {MissPunchData["Approver 3 Remarks"] || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+
+                    <div className="flex items-start text-xs sm:text-[13px] leading-5">
+                      <span className="w-[145px] sm:w-[160px] text-[#556987] font-normal flex-shrink-0">
+                        Action Taken On
+                      </span>
+                      <span className="w-4 text-center text-[#8c9bab] flex-shrink-0 font-normal">:</span>
+                      <span className="flex-1 min-w-0 pl-1 text-[#0f172a] font-semibold break-words">
+                        {formatDate(MissPunchData["Approver 3 Action Taken on"]) || <span className="text-[#8c9bab] font-normal">—</span>}
+                      </span>
+                    </div>
+                    <div />
                   </div>
                 </div>
               </div>
